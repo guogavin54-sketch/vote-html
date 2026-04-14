@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线投票程序</title>
+    <style>
+        /* 全局样式重置 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        /* 页面基础样式：浅灰蓝背景、居中 Flex 布局 */
+        body {
+            background-color: #f0f4f8;
+            color: #334155;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 居中卡片布局 */
+        .card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 480px;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 24px;
+            color: #1e293b;
+            font-weight: 600;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #64748b;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input[type="text"]:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .option-item {
+            margin-bottom: 12px;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        /* 按钮通用样式：圆角、阴影、过渡 */
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background-color: #3b82f6;
+            color: #ffffff;
+            margin-top: 24px;
+        }
+
+        .btn-primary:hover {
+            background-color: #2563eb;
+        }
+
+        .btn-secondary {
+            background-color: #f1f5f9;
+            color: #475569;
+            box-shadow: none;
+        }
+
+        .btn-secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+
+        /* 删除选项按钮样式 */
+        .btn-icon {
+            background: #fee2e2;
+            color: #ef4444;
+            border: none;
+            border-radius: 8px;
+            min-width: 46px;
+            height: 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 18px;
+        }
+
+        .btn-icon:hover {
+            background: #fecaca;
+        }
+
+        /* 投票选项按钮样式 */
+        .vote-btn {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 16px;
+            margin-bottom: 12px;
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 16px;
+            color: #334155;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .vote-btn:hover {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        /* 结果展示样式 */
+        .result-item {
+            margin-bottom: 20px;
+        }
+
+        .result-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 15px;
+            font-weight: 500;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #3b82f6;
+            width: 0%; /* 初始为0，通过JS更新实现动画 */
+            border-radius: 6px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .total-votes {
+            text-align: center;
+            margin-top: 20px;
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .mt-20 {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 主容器 -->
+    <div id="app" class="card"></div>
+
+    <script>
+        // 获取主容器 DOM
+        const app = document.getElementById('app');
+
+        // 应用状态：尝试从 localStorage 中读取数据
+        let pollData = JSON.parse(localStorage.getItem('vote_pollData'));
+        let hasVoted = localStorage.getItem('vote_hasVoted') === 'true';
+
+        // 初始化应用
+        function init() {
+            if (!pollData) {
+                renderCreatePoll(); // 尚未创建投票
+            } else if (hasVoted) {
+                renderResults();    // 已投票，显示结果
+            } else {
+                renderVote();       // 未投票，显示投票页
+            }
+        }
+
+        /* ========================
+           视图 1：创建投票
+           ======================== */
+        function renderCreatePoll() {
+            app.innerHTML = `
+                <h2>创建新投票</h2>
+                <div class="input-group">
+                    <label>投票标题</label>
+                    <input type="text" id="poll-title" placeholder="例如：周末去哪儿玩？" />
+                </div>
+                <div class="input-group">
+                    <label>选项设置</label>
+                    <div id="options-container">
+                        <div class="option-item flex-row">
+                            <input type="text" class="option-input" placeholder="选项 1" />
+                            <button class="btn-icon" onclick="removeOption(this)" title="删除">×</button>
+                        </div>
+                        <div class="option-item flex-row">
+                            <input type="text" class="option-input" placeholder="选项 2" />
+                            <button class="btn-icon" onclick="removeOption(this)" title="删除">×</button>
+                        </div>
+                    </div>
+                    <button class="btn btn-secondary mt-20" onclick="addOption()">+ 添加选项</button>
+                </div>
+                <button class="btn btn-primary" onclick="startPoll()">开始投票</button>
+            `;
+        }
+
+        // 添加一个新选项输入框
+        function addOption() {
+            const container = document.getElementById('options-container');
+            const count = container.children.length + 1;
+            const div = document.createElement('div');
+            div.className = 'option-item flex-row';
+            div.innerHTML = `
+                <input type="text" class="option-input" placeholder="选项 ${count}" />
+                <button class="btn-icon" onclick="removeOption(this)" title="删除">×</button>
+            `;
+            container.appendChild(div);
+        }
+
+        // 移除选项输入框（保证至少2个选项）
+        function removeOption(btn) {
+            const container = document.getElementById('options-container');
+            if (container.children.length <= 2) {
+                alert("至少需要保留 2 个选项！");
+                return;
+            }
+            btn.parentElement.remove();
+        }
+
+        // 开始投票，保存配置并切换视图
+        function startPoll() {
+            const titleInput = document.getElementById('poll-title').value.trim();
+            const optionInputs = document.querySelectorAll('.option-input');
+            
+            if (!titleInput) {
+                alert("请输入投票标题！");
+                return;
+            }
+
+            let options = [];
+            for (let i = 0; i < optionInputs.length; i++) {
+                const val = optionInputs[i].value.trim();
+                if (val) {
+                    options.push({ text: val, votes: 0 });
+                }
+            }
+
+            if (options.length < 2) {
+                alert("请至少输入 2 个有效的选项！");
+                return;
+            }
+
+            // 构建投票数据
+            pollData = {
+                title: titleInput,
+                options: options,
+                totalVotes: 0
+            };
+
+            // 数据持久化
+            localStorage.setItem('vote_pollData', JSON.stringify(pollData));
+            localStorage.removeItem('vote_hasVoted');
+            hasVoted = false;
+
+            renderVote();
+        }
+
+        /* ========================
+           视图 2：进行投票
+           ======================== */
+        function renderVote() {
+            let optionsHtml = pollData.options.map((opt, index) => `
+                <button class="vote-btn" onclick="castVote(${index})">${opt.text}</button>
+            `).join('');
+
+            app.innerHTML = `
+                <h2>${pollData.title}</h2>
+                <div class="options-list">
+                    ${optionsHtml}
+                </div>
+                <button class="btn btn-danger mt-20" onclick="resetPoll()">重置投票</button>
+            `;
+        }
+
+        // 投票操作
+        function castVote(index) {
+            pollData.options[index].votes++;
+            pollData.totalVotes++;
+            
+            // 记录已投票状态并更新数据
+            localStorage.setItem('vote_pollData', JSON.stringify(pollData));
+            localStorage.setItem('vote_hasVoted', 'true');
+            hasVoted = true;
+
+            renderResults();
+        }
+
+        /* ========================
+           视图 3：结果展示
+           ======================== */
+        function renderResults() {
+            let resultsHtml = pollData.options.map((opt) => {
+                let percentage = pollData.totalVotes === 0 ? 0 : Math.round((opt.votes / pollData.totalVotes) * 100);
+                return `
+                    <div class="result-item">
+                        <div class="result-label">
+                            <span>${opt.text}</span>
+                            <span>${opt.votes} 票 (${percentage}%)</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" data-width="${percentage}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            app.innerHTML = `
+                <h2>${pollData.title}</h2>
+                <div class="results-list">
+                    ${resultsHtml}
+                </div>
+                <p class="total-votes">总票数: ${pollData.totalVotes}</p>
+                <button class="btn btn-danger mt-20" onclick="resetPoll()">重置投票</button>
+            `;
+            
+            // 使用 setTimeout 触发 CSS 过渡动画，使进度条平滑展开
+            setTimeout(() => {
+                const fills = document.querySelectorAll('.progress-fill');
+                fills.forEach(fill => {
+                    fill.style.width = fill.getAttribute('data-width');
+                });
+            }, 50);
+        }
+
+        // 重置投票，清除所有数据
+        function resetPoll() {
+            if (confirm("确定要重置投票并清空所有数据吗？")) {
+                localStorage.removeItem('vote_pollData');
+                localStorage.removeItem('vote_hasVoted');
+                pollData = null;
+                hasVoted = false;
+                renderCreatePoll();
+            }
+        }
+
+        // 启动应用
+        init();
+    </script>
+</body>
+</html>
